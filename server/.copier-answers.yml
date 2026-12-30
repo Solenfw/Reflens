@@ -1,0 +1,13 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 0f29daf
+_src_path: /Users/solenfw/projects/scaffolds/
+description: a reference lookup system with LLM-integration
+init_git: false
+package_name: reflens
+project_name: reflens-api
+python_version: '3.12'
+stack: fastapi
+use_auth: true
+use_docker: true
+use_postgres: true
+use_redis: false

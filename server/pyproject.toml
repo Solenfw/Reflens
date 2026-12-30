@@ -1,0 +1,60 @@
+[project]
+name = "reflens-api"
+version = "0.1.0"
+description = "a reference lookup system with LLM-integration"
+readme = "README.md"
+requires-python = ">=3.12"
+# No version pins: `uv lock` resolves them and uv.lock records the exact versions.
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic-settings",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "alembic",
+    "pyjwt",
+    "pwdlib[argon2]",
+    # OAuth2 login form parsing
+    "python-multipart",
+    # needed by pydantic's EmailStr
+    "email-validator",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+    "ruff",
+    "pyright",
+]
+
+# Without a build system uv treats the project as "virtual" and never installs the package,
+# so `import reflens` would only work by accident of the working directory.
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+# Flat layout: the package folder sits at the project root (no src/).
+[tool.uv.build-backend]
+module-root = ""
+module-name = "reflens"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+# One event loop for the whole session: the session-scoped database engine's asyncpg
+# connections belong to the loop that created them and fail on any other loop.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"

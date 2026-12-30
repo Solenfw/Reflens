@@ -1,0 +1,68 @@
+# Development stack: `make up` (docker compose up --build -d).
+# Production uses docker-compose.prod.yml instead.
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-reflens}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432" # published for local tools and `make dev` on the host
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build: .
+    # --reload restarts on code changes; watch only the mounted package.
+    command:
+      - uvicorn
+      - --factory
+      - reflens.main:create_app
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/reflens
+      - --no-access-log
+    env_file: .env
+    # .env is written for running on your machine (localhost); inside compose the services
+    # are reached by name.
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-reflens}
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount only the package folder: mounting the whole project would hide the image's .venv.
+      # The image installs the package non-editable, but uvicorn puts its working directory
+      # (/app) first on sys.path, so this mounted source wins over the installed copy.
+      - ./reflens:/app/reflens
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs `alembic upgrade head` once, then exits; api waits for it to succeed.
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-reflens}
+      # Ignore a MIGRATION_DATABASE_URL from .env (e.g. Supabase): dev migrates the local db.
+      MIGRATION_DATABASE_URL: ""
+    volumes:
+      # Pick up new migration files without rebuilding the image.
+      - ./migrations:/app/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

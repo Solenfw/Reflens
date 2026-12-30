@@ -1,0 +1,56 @@
+# Production stack. A complete, standalone file (not an override of docker-compose.yml):
+#   docker compose -f docker-compose.prod.yml up --build -d
+# DATABASE_URL in .env should point at your managed database (e.g. Supabase). To run a local
+# database instead, add `--profile local-db` and point DATABASE_URL at db:5432.
+
+services:
+  api:
+    build: .
+    # WEB_CONCURRENCY and FORWARDED_ALLOW_IPS come from .env (read by uvicorn).
+    env_file: .env
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Uses .env as is, so it can migrate through MIGRATION_DATABASE_URL (e.g. a direct Supabase
+  # connection) while the api uses the pooler.
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+        # db only exists with --profile local-db. Without `required: false` compose rejects
+        # the whole file when the profile is off ("depends on undefined service").
+        required: false
+
+  db:
+    image: pgvector/pgvector:pg16
+    profiles: ["local-db"]
+    # POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB come from .env. The port is not published.
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

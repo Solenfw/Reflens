@@ -1,0 +1,17 @@
+# Keep the build context small and secrets out of the image.
+.venv
+.env
+.git
+.gitignore
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+tests/
+data/
+Dockerfile
+.dockerignore
+docker-compose*.yml
