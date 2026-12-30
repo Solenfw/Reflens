@@ -3,7 +3,7 @@ APP := reflens.main:create_app
 
 .PHONY: help install dev test lint format typecheck check
 .PHONY: migrate revision test-db test-db-stop
-.PHONY: up down logs prod-up
+.PHONY: up db down logs psql prod-up
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -62,8 +62,11 @@ db: ## Start the development database only (docker-compose.yml)
 down: ## Stop the development stack
 	docker compose down
 
-logs: ## Follow the development stack's logs
-	docker compose logs -f
+logs: ## Follow the development stack's logs (one service: make logs s=api)
+	docker compose logs -f $(s)
+
+psql: ## Open a psql shell in the development database
+	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 prod-up: ## Start the production stack (docker-compose.prod.yml)
 	docker compose -f docker-compose.prod.yml up --build -d
