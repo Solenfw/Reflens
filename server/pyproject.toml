@@ -12,6 +12,8 @@ dependencies = [
     "sqlalchemy[asyncio]",
     "asyncpg",
     "alembic",
+    # Vector column type for SQLAlchemy models
+    "pgvector",
     "pyjwt",
     "pwdlib[argon2]",
     # OAuth2 login form parsing
