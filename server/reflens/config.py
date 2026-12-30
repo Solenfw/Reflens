@@ -1,14 +1,19 @@
 """Application settings, read from environment variables and `.env`."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from dotenv import load_dotenv
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-env_file = load_dotenv()  # read .env if present, but don't fail if it's missing
+# The project folder, found from this file's location rather than the current directory, so
+# .env is found however the app is started (an IDE, another folder, a test runner).
+# In the Docker image the package sits in site-packages with no .env next to it; a missing
+# env file is ignored and compose supplies the variables instead.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ENV_FILE = PROJECT_ROOT / ".env"
 
 
 def normalize_database_url(url: str) -> str:
@@ -25,7 +30,7 @@ def normalize_database_url(url: str) -> str:
 
 class Settings(BaseSettings):
     # Fields without a default are required: the app refuses to start if one is missing.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     environment: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "INFO"
@@ -41,7 +46,7 @@ class Settings(BaseSettings):
     # Optional separate URL for Alembic (e.g. a direct connection instead of a pooler).
     migration_database_url: str | None = None
 
-    secret_key: SecretStr = SecretStr("secret_key")
+    secret_key: SecretStr
     access_token_expire_minutes: int = 30
     jwt_algorithm: str = "HS256"
 
@@ -51,8 +56,29 @@ class Settings(BaseSettings):
         return normalize_database_url(value) if value else value
 
 
+class MissingSettingsError(RuntimeError):
+    """Required settings are missing. The message names them and where .env was looked for."""
+
+
+def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
+    try:
+        # Required values come from the environment at runtime, which pyright can't see, so it
+        # reports missing constructor arguments (and `_env_file` isn't in pydantic's signature).
+        return Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]
+    except ValidationError as exc:
+        missing = [
+            str(error["loc"][0]).upper() for error in exc.errors() if error["type"] == "missing"
+        ]
+        if not missing:
+            raise
+        found = "found" if env_file is not None and env_file.exists() else "not found"
+        # A clear message instead of pydantic's generic "Field required" error.
+        raise MissingSettingsError(
+            f"Missing required settings: {', '.join(missing)}. Set them as environment "
+            f"variables or in {env_file} ({found}); see .env.example."
+        ) from exc
+
+
 @lru_cache
 def get_settings() -> Settings:
-    # Required values come from the environment at runtime, which pyright can't see, so it
-    # would report the constructor call as missing arguments.
-    return Settings()  # pyright: ignore[reportCallIssue]
+    return load_settings()
