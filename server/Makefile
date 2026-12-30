@@ -3,7 +3,8 @@ APP := reflens.main:create_app
 
 .PHONY: help install dev test lint format typecheck check
 .PHONY: migrate revision test-db test-db-stop
-.PHONY: up db down logs psql prod-up
+.PHONY: up down logs prod-up
+.PHONY: db psql
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -43,7 +44,7 @@ TEST_DB_CONTAINER := reflens-test-db
 test-db: ## Start a throwaway Postgres (with pgvector) for the database tests
 	@docker rm -f $(TEST_DB_CONTAINER) >/dev/null 2>&1 || true
 	@docker run -d --rm --name $(TEST_DB_CONTAINER) -e POSTGRES_PASSWORD=postgres \
-	    -e POSTGRES_DB=test -p $(TEST_DB_PORT):5432 pgvector/pgvector:pg16 >/dev/null
+	    -e POSTGRES_DB=test -p $(TEST_DB_PORT):5432 pgvector/pgvector:pg17 >/dev/null
 	@# -h 127.0.0.1: during first start the image runs a socket-only server that would
 	@# look "ready" before the real one is up.
 	@until docker exec $(TEST_DB_CONTAINER) pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 0.5; done
@@ -56,17 +57,17 @@ test-db-stop: ## Remove the test database container
 up: ## Start the development stack (docker-compose.yml)
 	docker compose up --build -d
 
-db: ## Start the development database only (docker-compose.yml)
-	docker compose up --build -d db
+db: ## Start only the development database (for `make dev` on the host)
+	docker compose up -d --wait db
+
+psql: ## Open a psql shell in the development database
+	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 down: ## Stop the development stack
 	docker compose down
 
 logs: ## Follow the development stack's logs (one service: make logs s=api)
 	docker compose logs -f $(s)
-
-psql: ## Open a psql shell in the development database
-	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 prod-up: ## Start the production stack (docker-compose.prod.yml)
 	docker compose -f docker-compose.prod.yml up --build -d

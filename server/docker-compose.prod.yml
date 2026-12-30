@@ -39,7 +39,7 @@ services:
         required: false
 
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg17
     profiles: ["local-db"]
     # POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB come from .env. The port is not published.
     env_file: .env
