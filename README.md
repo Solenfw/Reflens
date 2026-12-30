@@ -24,27 +24,18 @@ A reference lookup system with LLM integration. The repository holds two apps:
 
 ```bash
 git clone <repo-url> reflens && cd reflens
+cp server/.env.example server/.env   # then fill in the values (e.g. SECRET_KEY)
+
+make install   # install server and client dependencies
+make db        # start a local Postgres (pgvector) in Docker
+make migrate   # apply database migrations
+make dev       # run the API and the web app together
 ```
 
-**Server** (http://localhost:8000/docs)
+- API: http://localhost:8000/docs
+- Web app: http://localhost:3000
 
-```bash
-cd server
-cp .env.example .env   # then fill in the values (e.g. SECRET_KEY)
-make install           # create .venv and install dependencies
-make db                # start a local Postgres (pgvector) in Docker
-make migrate           # apply database migrations
-make dev               # run the API with auto-reload
-```
-
-Or run the whole stack (database, migrations and API) in Docker with `make up`.
-
-**Client** (http://localhost:3000)
-
-```bash
-cd client
-npm install
-npm run dev
-```
+Run `make server` or `make client` to start just one of them, or `make up` to run the API stack
+(database, migrations and API) in Docker. `make help` lists every command.
 
 See [server/README.md](server/README.md) for tests, migrations and deployment.
