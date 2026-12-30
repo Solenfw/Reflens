@@ -1,7 +1,8 @@
 """Generic async repository. Database access only: it flushes, never commits."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,17 +39,20 @@ class BaseRepository[ModelT: Base]:
         await self.session.refresh(obj)
         return obj
 
-    async def delete(self, obj: ModelT) -> None:
-        await self.session.delete(obj)
-        await self.session.flush()
-
-    async def update(self, id: uuid.UUID, **kwargs) -> ModelT | None:
-        obj = await self.get(id)
-        if not obj:
-            return None
-        for key, item in kwargs.items():
-            setattr(obj, key, item)
-
+    async def update(self, obj: ModelT, values: Mapping[str, Any]) -> ModelT:
+        """Set column values on a loaded object. The service loads it and handles "not found"."""
+        # Reject unknown names: a plain setattr would silently accept a typo and change nothing
+        # in the database.
+        unknown = set(values) - set(self.model.__mapper__.column_attrs.keys())
+        if unknown:
+            names = ", ".join(sorted(unknown))
+            raise ValueError(f"{self.model.__name__} has no column(s): {names}")
+        for key, value in values.items():
+            setattr(obj, key, value)
         await self.session.flush()
         await self.session.refresh(obj)
         return obj
+
+    async def delete(self, obj: ModelT) -> None:
+        await self.session.delete(obj)
+        await self.session.flush()

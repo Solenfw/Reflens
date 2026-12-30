@@ -1,4 +1,4 @@
-"""User and token schemas. UserOut deliberately has no password field."""
+"""User and token schemas. Naming: <Model>Create for input, <Model>Read for output."""
 
 import uuid
 from datetime import datetime
@@ -7,27 +7,24 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserBase(BaseModel):
+    """Fields shared by the input and output schemas."""
+
     email: EmailStr
 
 
-class UserCreate(BaseModel):
-    email: EmailStr
+class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
 
 
-class UserRead(BaseModel):
-    # from_attributes: build it straight from a SQLAlchemy model (UserOut.model_validate(user)).
+class UserRead(UserBase):
+    """What the API returns for a user. Deliberately has no password field."""
+
+    # from_attributes: build it straight from a SQLAlchemy model (UserRead.model_validate(user)).
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    email: str
     is_active: bool
     created_at: datetime
-
-
-class UserUpdate(BaseModel):
-    email: EmailStr | None = None
-    password: str | None = Field(min_length=8, max_length=128)
 
 
 class Token(BaseModel):
