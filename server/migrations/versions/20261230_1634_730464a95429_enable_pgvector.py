@@ -22,4 +22,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP EXTENSION IF EXISTS vector")  # noqa: F821
+    op.execute("DROP EXTENSION IF EXISTS vector")

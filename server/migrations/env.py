@@ -2,8 +2,10 @@
 
 import asyncio
 from logging.config import fileConfig
+from typing import Any, Literal
 
 from alembic import context
+from alembic.autogenerate.api import AutogenContext
 from sqlalchemy.engine import Connection
 
 from reflens.config import get_settings
@@ -27,6 +29,14 @@ def database_url() -> str:
     return settings.migration_database_url or settings.database_url
 
 
+def render_item(type_: str, obj: Any, autogen_context: AutogenContext) -> str | Literal[False]:
+    # Autogenerate writes pgvector column types as `pgvector.sqlalchemy.vector.VECTOR(dim=...)`
+    # but doesn't add the import, so the migration would fail with NameError. Add it here.
+    if type_ == "type" and type(obj).__module__.startswith("pgvector."):
+        autogen_context.imports.add("import pgvector.sqlalchemy")
+    return False  # render the item the usual way
+
+
 def run_migrations_offline() -> None:
     """`alembic upgrade --sql`: emit SQL instead of connecting."""
     context.configure(
@@ -40,7 +50,9 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection, target_metadata=target_metadata, render_item=render_item
+    )
     with context.begin_transaction():
         context.run_migrations()
 
