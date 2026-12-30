@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from reflens.config import Settings, normalize_database_url
@@ -58,6 +59,8 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(normalize_database_url(TEST_DATABASE_URL))
     # Tables come from the models here; the Alembic migrations are checked separately.
     async with engine.begin() as conn:
+        # The migrations enable pgvector; create_all doesn't, and vector columns need it.
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield engine
